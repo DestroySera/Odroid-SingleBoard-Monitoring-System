@@ -18,11 +18,11 @@ namespace OdroidMonitor
     public partial class MainWindow : Window
     {
         // InfluxDB 연결 정보
-        private const string InfluxUrl = "http://192.168.0.5:8086";
-        private const string Token = "VXEKPAWoZxsuCsJUhrBsaBsezecXmnODzMJ2Lser7D6KfxBUZdN1WbXWagGQ5mrQemihGaIHy4BicHrcxSZDoQ==";
-        private const string Org = "personal_lab";
-        private const string Bucket = "odroid_metrics";
-        private const string GrafanaBase = "http://192.168.0.5:3000/d/ad867gw/odroid-monitoring-system?orgId=1&from=now-30m&to=now&timezone=browser";
+        private const string InfluxUrl = "http://오드로이드IP:8086";
+        private const string Token = "YOUR_INFLUXDB_TOKEN";
+        private const string Org = "YOUR_INFLUXDB_ORG";
+        private const string Bucket = "YOUR_INFLUXDB_BUCKET";
+        private const string GrafanaBase = "http://오드로이드IP:3000/d/YOUR_DASHBOARD_ID";
 
         // 알림 임계치 (사용자가 변경 가능)
         private double _cpuThreshold = 80.0;

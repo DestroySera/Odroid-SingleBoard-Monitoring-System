@@ -16,7 +16,7 @@ namespace OdroidMonitor
 
     public class DatabaseHelper
     {
-        private const string ConnStr = "Host=192.168.0.5;Port=5432;Database=odroid_users;Username=admin;Password=odroid@sql;";
+        private const string ConnStr = "Host=오드로이드IP;Port=5432;Database=YOUR_DATABASE_NAME;Username=YOUR_DATABASE_USERNAME;Password=YOUR_PASSWORD;";
 
         // DB 연결 테스트
         public static bool TestConnection()
