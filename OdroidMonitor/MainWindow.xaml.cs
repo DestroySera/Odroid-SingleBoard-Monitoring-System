@@ -2,6 +2,7 @@
 using OxyPlot;
 using OxyPlot.Axes;
 using OxyPlot.Series;
+using OxyPlot.Annotations;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -17,11 +18,11 @@ namespace OdroidMonitor
     public partial class MainWindow : Window
     {
         // InfluxDB 연결 정보
-        private const string InfluxUrl = "http://YOUR_ODROID_IP:8086";
-        private const string Token = "YOUR_INFLUXDB_TOKEN";
-        private const string Org = "YOUR_INFLUXDB_ORG";
-        private const string Bucket = "YOUR_INFLUXDB_BUCKET";
-        private const string GrafanaBase = "http://YOUR_ODROID_IP:3000/d/YOUR_DASHBOARD_ID";
+        private const string InfluxUrl = "http://192.168.0.5:8086";
+        private const string Token = "VXEKPAWoZxsuCsJUhrBsaBsezecXmnODzMJ2Lser7D6KfxBUZdN1WbXWagGQ5mrQemihGaIHy4BicHrcxSZDoQ==";
+        private const string Org = "personal_lab";
+        private const string Bucket = "odroid_metrics";
+        private const string GrafanaBase = "http://192.168.0.5:3000/d/ad867gw/odroid-monitoring-system?orgId=1&from=now-30m&to=now&timezone=browser";
 
         // 알림 임계치 (사용자가 변경 가능)
         private double _cpuThreshold = 80.0;
@@ -39,6 +40,13 @@ namespace OdroidMonitor
         private PlotModel _memModel;
         private PlotModel _diskModel;
         private PlotModel _netModel;
+
+        // 게이지 모델
+        private PlotModel _memGaugeModel;
+        private PlotModel _diskGaugeModel;
+
+        // 네트워크 송신 데이터
+        private readonly List<DataPoint> _netSentPoints = new List<DataPoint>();
 
         // 타이머
         private DispatcherTimer _timer;
@@ -152,25 +160,37 @@ namespace OdroidMonitor
         // 차트 초기 설정
         private void InitCharts()
         {
-            _cpuModel = CreateChartModel(OxyColor.FromRgb(137, 180, 250));
-            _memModel = CreateChartModel(OxyColor.FromRgb(166, 227, 161));
-            _diskModel = CreateChartModel(OxyColor.FromRgb(250, 179, 135));
-            _netModel = CreateChartModel(OxyColor.FromRgb(243, 139, 168));
+            // CPU 에리어 차트
+            _cpuModel = CreateAreaChartModel(OxyColor.FromRgb(137, 180, 250));
+
+            // 메모리 에리어 차트 + 게이지
+            _memModel = CreateAreaChartModel(OxyColor.FromRgb(166, 227, 161));
+            _memGaugeModel = CreateGaugeModel(OxyColor.FromRgb(166, 227, 161));
+
+            // 디스크 에리어 차트 + 게이지
+            _diskModel = CreateAreaChartModel(OxyColor.FromRgb(250, 179, 135));
+            _diskGaugeModel = CreateGaugeModel(OxyColor.FromRgb(250, 179, 135));
+
+            // 네트워크 송수신 차트
+            _netModel = CreateNetChartModel();
 
             CpuChart.Model = _cpuModel;
             MemChart.Model = _memModel;
+            MemGauge.Model = _memGaugeModel;
             DiskChart.Model = _diskModel;
+            DiskGauge.Model = _diskGaugeModel;
             NetChart.Model = _netModel;
         }
 
-        // 차트 모델 생성
-        private PlotModel CreateChartModel(OxyColor color)
+        // 에리어 차트 생성
+        private PlotModel CreateAreaChartModel(OxyColor color)
         {
             var model = new PlotModel
             {
                 Background = OxyColor.FromRgb(49, 50, 68),
                 TextColor = OxyColor.FromRgb(205, 214, 244),
-                PlotAreaBorderColor = OxyColor.FromRgb(88, 91, 112)
+                PlotAreaBorderColor = OxyColor.FromRgb(88, 91, 112),
+                PlotMargins = new OxyThickness(40, 10, 10, 30)
             };
 
             model.Axes.Add(new DateTimeAxis
@@ -178,7 +198,10 @@ namespace OdroidMonitor
                 Position = AxisPosition.Bottom,
                 StringFormat = "HH:mm:ss",
                 TextColor = OxyColor.FromRgb(205, 214, 244),
-                TicklineColor = OxyColor.FromRgb(88, 91, 112)
+                TicklineColor = OxyColor.FromRgb(88, 91, 112),
+                MajorGridlineStyle = LineStyle.Dot,
+                MajorGridlineColor = OxyColor.FromRgb(88, 91, 112),
+                FontSize = 9
             });
 
             model.Axes.Add(new LinearAxis
@@ -187,14 +210,157 @@ namespace OdroidMonitor
                 Minimum = 0,
                 Maximum = 100,
                 TextColor = OxyColor.FromRgb(205, 214, 244),
-                TicklineColor = OxyColor.FromRgb(88, 91, 112)
+                TicklineColor = OxyColor.FromRgb(88, 91, 112),
+                MajorGridlineStyle = LineStyle.Dot,
+                MajorGridlineColor = OxyColor.FromRgb(88, 91, 112),
+                LabelFormatter = value => $"{value}%",
+                FontSize = 9
             });
 
-            model.Series.Add(new LineSeries
+            // 에리어 시리즈
+            var area = new AreaSeries
             {
                 Color = color,
+                Fill = OxyColor.FromAColor(60, color),
                 StrokeThickness = 2,
-                MarkerType = MarkerType.None
+                MarkerType = MarkerType.None,
+                LineStyle = LineStyle.Solid
+            };
+
+            model.Series.Add(area);
+            return model;
+        }
+
+        // 게이지 차트 생성
+        private PlotModel CreateGaugeModel(OxyColor color)
+        {
+            var model = new PlotModel
+            {
+                Background = OxyColor.FromRgb(49, 50, 68),
+                PlotAreaBorderColor = OxyColors.Transparent,
+                PlotMargins = new OxyThickness(35, 10, 10, 10)
+            };
+
+            // Y축 (0~100 수치 표시)
+            model.Axes.Add(new LinearAxis
+            {
+                Position = AxisPosition.Left,
+                Minimum = 0,
+                Maximum = 100,
+                MajorStep = 25,
+                MinorStep = 25,
+                TextColor = OxyColor.FromRgb(205, 214, 244),
+                TicklineColor = OxyColor.FromRgb(88, 91, 112),
+                MajorGridlineStyle = LineStyle.Dot,
+                MajorGridlineColor = OxyColor.FromRgb(88, 91, 112),
+                LabelFormatter = value => $"{value}%",
+                FontSize = 9
+            });
+
+            // X축 숨김
+            model.Axes.Add(new CategoryAxis
+            {
+                Position = AxisPosition.Bottom,
+                IsAxisVisible = false
+            });
+
+            // 배경 바 (회색)
+            var bgBar = new RectangleAnnotation
+            {
+                MinimumX = -0.4,
+                MaximumX = 0.4,
+                MinimumY = 0,
+                MaximumY = 100,
+                Fill = OxyColor.FromRgb(88, 91, 112),
+                StrokeThickness = 0
+            };
+
+            // 값 바 (컬러)
+            var valueBar = new RectangleAnnotation
+            {
+                MinimumX = -0.4,
+                MaximumX = 0.4,
+                MinimumY = 0,
+                MaximumY = 0,
+                Fill = color,
+                StrokeThickness = 0,
+                Tag = "value"
+            };
+
+            // 현재 값 텍스트 표시
+            var valueText = new TextAnnotation
+            {
+                Text = "0%",
+                TextPosition = new DataPoint(0, 50),
+                TextColor = OxyColors.White,
+                FontSize = 13,
+                FontWeight = OxyPlot.FontWeights.Bold,
+                StrokeThickness = 0,
+                Background = OxyColors.Transparent,
+                TextHorizontalAlignment = OxyPlot.HorizontalAlignment.Center,
+                TextVerticalAlignment = OxyPlot.VerticalAlignment.Middle,
+                Tag = "text"
+            };
+
+            model.Annotations.Add(bgBar);
+            model.Annotations.Add(valueBar);
+            model.Annotations.Add(valueText);
+
+            return model;
+        }
+
+        // 네트워크 송수신 차트 생성
+        private PlotModel CreateNetChartModel()
+        {
+            var model = new PlotModel
+            {
+                Background = OxyColor.FromRgb(49, 50, 68),
+                TextColor = OxyColor.FromRgb(205, 214, 244),
+                PlotAreaBorderColor = OxyColor.FromRgb(88, 91, 112),
+                PlotMargins = new OxyThickness(40, 10, 10, 30)
+            };
+
+            model.Axes.Add(new DateTimeAxis
+            {
+                Position = AxisPosition.Bottom,
+                StringFormat = "HH:mm:ss",
+                TextColor = OxyColor.FromRgb(205, 214, 244),
+                TicklineColor = OxyColor.FromRgb(88, 91, 112),
+                MajorGridlineStyle = LineStyle.Dot,
+                MajorGridlineColor = OxyColor.FromRgb(88, 91, 112),
+                FontSize = 9
+            });
+
+            model.Axes.Add(new LinearAxis
+            {
+                Position = AxisPosition.Left,
+                Minimum = 0,
+                TextColor = OxyColor.FromRgb(205, 214, 244),
+                TicklineColor = OxyColor.FromRgb(88, 91, 112),
+                MajorGridlineStyle = LineStyle.Dot,
+                MajorGridlineColor = OxyColor.FromRgb(88, 91, 112),
+                LabelFormatter = value => $"{value} KB/s",
+                FontSize = 9
+            });
+
+            // 수신 에리어
+            model.Series.Add(new AreaSeries
+            {
+                Color = OxyColor.FromRgb(137, 180, 250),
+                Fill = OxyColor.FromAColor(60, OxyColor.FromRgb(137, 180, 250)),
+                StrokeThickness = 2,
+                MarkerType = MarkerType.None,
+                Title = "수신"
+            });
+
+            // 송신 에리어
+            model.Series.Add(new AreaSeries
+            {
+                Color = OxyColor.FromRgb(243, 139, 168),
+                Fill = OxyColor.FromAColor(60, OxyColor.FromRgb(243, 139, 168)),
+                StrokeThickness = 2,
+                MarkerType = MarkerType.None,
+                Title = "송신"
             });
 
             return model;
@@ -240,17 +406,20 @@ namespace OdroidMonitor
                 var cpu = await QueryInfluxDB("cpu", "_field == \"usage_active\" and r.cpu == \"cpu-total\"");
                 var mem = await QueryInfluxDB("mem", "_field == \"used_percent\"");
                 var disk = await QueryInfluxDB("disk", "_field == \"used_percent\" and r.path == \"/\"");
-                var net = await QueryInfluxDB("net", "_field == \"bytes_recv\"", true);
+                var netRecv = await QueryInfluxDB("net", "_field == \"bytes_recv\"", true);
+                var netSent = await QueryInfluxDB("net", "_field == \"bytes_sent\"", true);
 
                 UpdateChart(_cpuModel, _cpuPoints, cpu);
                 UpdateChart(_memModel, _memPoints, mem);
                 UpdateChart(_diskModel, _diskPoints, disk);
-                UpdateChart(_netModel, _netPoints, net / 1024);
+                UpdateGauge(_memGaugeModel, mem);
+                UpdateGauge(_diskGaugeModel, disk);
+                UpdateNetChart(netRecv, netSent);
 
                 CpuText.Text = $"{cpu:F1} %";
                 MemText.Text = $"{mem:F1} %";
                 DiskText.Text = $"{disk:F1} %";
-                NetText.Text = $"{net / 1024:F1} KB/s";
+                NetText.Text = $"{netRecv / 1024:F1} KB/s";
 
                 SetConnectionStatus(true);
                 CheckAlerts(cpu, mem, disk);
@@ -346,10 +515,14 @@ namespace OdroidMonitor
             return 0;
         }
 
-        // 차트 업데이트
+        // 에리어 차트 업데이트
         private void UpdateChart(PlotModel model, List<DataPoint> points, double value)
         {
-            var series = (LineSeries)model.Series[0];
+            if (model == null || model.Series.Count == 0) return;
+
+            var series = model.Series[0] as AreaSeries;
+            if (series == null) return;
+
             points.Add(new DataPoint(DateTimeAxis.ToDouble(DateTime.Now), value));
 
             if (points.Count > 50) points.RemoveAt(0);
@@ -357,6 +530,61 @@ namespace OdroidMonitor
             series.Points.Clear();
             series.Points.AddRange(points);
             model.InvalidatePlot(true);
+        }
+
+        // 게이지 업데이트
+        private void UpdateGauge(PlotModel model, double value)
+        {
+            var valueBar = model.Annotations[1] as RectangleAnnotation;
+            var valueText = model.Annotations[2] as TextAnnotation;
+
+            if (valueBar != null)
+            {
+                valueBar.MaximumY = value;
+
+                // 수치에 따라 색상 변화
+                if (value >= 90)
+                    valueBar.Fill = OxyColor.FromRgb(243, 139, 168); // 빨강
+                else if (value >= 70)
+                    valueBar.Fill = OxyColor.FromRgb(250, 179, 135); // 주황
+                else
+                    valueBar.Fill = model.Annotations[1].Tag?.ToString() == "value"
+                        ? valueBar.Fill
+                        : OxyColor.FromRgb(166, 227, 161);           // 초록
+            }
+
+            if (valueText != null)
+            {
+                valueText.Text = $"{value:F1}%";
+                valueText.TextPosition = new DataPoint(0, value / 2); // 바 중앙에 표시
+            }
+
+            model.InvalidatePlot(true);
+        }
+
+        // 네트워크 차트 업데이트 (송수신 분리)
+        private void UpdateNetChart(double recv, double sent)
+        {
+            if (_netModel == null || _netModel.Series.Count < 2) return;
+
+            var recvSeries = _netModel.Series[0] as AreaSeries;
+            var sentSeries = _netModel.Series[1] as AreaSeries;
+
+            if (recvSeries == null || sentSeries == null) return;
+
+            double time = DateTimeAxis.ToDouble(DateTime.Now);
+
+            _netPoints.Add(new DataPoint(time, recv / 1024));
+            _netSentPoints.Add(new DataPoint(time, sent / 1024));
+
+            if (_netPoints.Count > 50) _netPoints.RemoveAt(0);
+            if (_netSentPoints.Count > 50) _netSentPoints.RemoveAt(0);
+
+            recvSeries.Points.Clear();
+            sentSeries.Points.Clear();
+            recvSeries.Points.AddRange(_netPoints);
+            sentSeries.Points.AddRange(_netSentPoints);
+            _netModel.InvalidatePlot(true);
         }
 
         // 쿼리 이스케이프

@@ -59,6 +59,16 @@
                              Padding="10,8" FontSize="14" Margin="0,0,0,16"
                              KeyDown="LoginPassword_KeyDown"/>
 
+                <!-- 아이디 저장 체크박스 -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <CheckBox x:Name="SaveIdCheckBox"
+                             Foreground="#CDD6F4" FontSize="12"
+                             VerticalAlignment="Center"
+                             Content="아이디 저장"
+                             Checked="SaveIdCheckBox_Checked"
+                             Unchecked="SaveIdCheckBox_Unchecked"/>
+                </StackPanel>
+
                 <TextBlock x:Name="LoginErrorText" Foreground="#F38BA8"
                            FontSize="12" HorizontalAlignment="Center"
                            Margin="0,0,0,12" Visibility="Collapsed"/>

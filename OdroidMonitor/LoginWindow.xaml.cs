@@ -1,4 +1,6 @@
-﻿using System.Windows;
+﻿using System;
+using System.IO;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace OdroidMonitor
@@ -8,6 +10,7 @@ namespace OdroidMonitor
         public LoginWindow()
         {
             InitializeComponent();
+            LoadSavedId();
         }
 
         // 로그인 탭 클릭
@@ -60,7 +63,12 @@ namespace OdroidMonitor
 
             if (user != null)
             {
-                // 로그인 성공 - 메인 창 열기
+                // 체크박스 상태에 따라 아이디 저장/삭제
+                if (SaveIdCheckBox.IsChecked == true)
+                    SaveId(username);
+                else
+                    DeleteSavedId();
+
                 var mainWindow = new MainWindow(user);
                 mainWindow.Show();
                 Close();
@@ -146,6 +154,81 @@ namespace OdroidMonitor
             {
                 Login_Click(null, null);
             }
+        }
+
+        // 저장된 아이디 불러오기
+        private void LoadSavedId()
+        {
+            try
+            {
+                string path = GetSaveFilePath();
+                if (File.Exists(path))
+                {
+                    string savedId = File.ReadAllText(path).Trim();
+                    if (!string.IsNullOrWhiteSpace(savedId))
+                    {
+                        LoginUsername.Text = savedId;
+                        SaveIdCheckBox.IsChecked = true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"아이디 불러오기 오류: {ex.Message}");
+            }
+        }
+
+        // 아이디 저장
+        private void SaveId(string username)
+        {
+            try
+            {
+                File.WriteAllText(GetSaveFilePath(), username);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"아이디 저장 오류: {ex.Message}");
+            }
+        }
+
+        // 아이디 삭제
+        private void DeleteSavedId()
+        {
+            try
+            {
+                string path = GetSaveFilePath();
+                if (File.Exists(path))
+                    File.Delete(path);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"아이디 삭제 오류: {ex.Message}");
+            }
+        }
+
+        // 저장 파일 경로
+        private string GetSaveFilePath()
+        {
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            string folder = Path.Combine(appData, "OdroidMonitor");
+
+            if (!Directory.Exists(folder))
+                Directory.CreateDirectory(folder);
+
+            return Path.Combine(folder, "saved_id.txt");
+        }
+
+        // 체크박스 체크 시
+        private void SaveIdCheckBox_Checked(object sender, RoutedEventArgs e)
+        {
+            if (!string.IsNullOrWhiteSpace(LoginUsername.Text))
+                SaveId(LoginUsername.Text.Trim());
+        }
+
+        // 체크박스 해제 시
+        private void SaveIdCheckBox_Unchecked(object sender, RoutedEventArgs e)
+        {
+            DeleteSavedId();
         }
     }
 }
