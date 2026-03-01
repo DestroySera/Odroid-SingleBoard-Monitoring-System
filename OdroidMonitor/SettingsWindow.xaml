@@ -1,0 +1,93 @@
+﻿<Window x:Class="OdroidMonitor.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="임계치 설정" Height="300" Width="400"
+        Background="#1E1E2E" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 제목 -->
+        <TextBlock Grid.Row="0" Text="임계치 설정 (%)"
+                   Foreground="#CDD6F4" FontSize="16" FontWeight="Bold"
+                   Margin="0,0,0,20"/>
+
+        <!-- CPU -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="120"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="50"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="CPU 사용률 (%)" Foreground="#89B4FA"
+                       VerticalAlignment="Center" FontSize="13"/>
+            <Slider x:Name="CpuSlider" Grid.Column="1"
+                    Minimum="1" Maximum="100" Value="80"
+                    TickFrequency="5" IsSnapToTickEnabled="True"
+                    VerticalAlignment="Center"
+                    ValueChanged="Slider_ValueChanged"/>
+            <TextBlock x:Name="CpuValue" Grid.Column="2" Text="80 %"
+                       Foreground="#CDD6F4" VerticalAlignment="Center"
+                       HorizontalAlignment="Center" FontSize="13"/>
+        </Grid>
+
+        <!-- 메모리 -->
+        <Grid Grid.Row="2" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="120"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="50"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="메모리 사용률 (%)" Foreground="#A6E3A1"
+                       VerticalAlignment="Center" FontSize="13"/>
+            <Slider x:Name="MemSlider" Grid.Column="1"
+                    Minimum="1" Maximum="100" Value="85"
+                    TickFrequency="5" IsSnapToTickEnabled="True"
+                    VerticalAlignment="Center"
+                    ValueChanged="Slider_ValueChanged"/>
+            <TextBlock x:Name="MemValue" Grid.Column="2" Text="85 %"
+                       Foreground="#CDD6F4" VerticalAlignment="Center"
+                       HorizontalAlignment="Center" FontSize="13"/>
+        </Grid>
+
+        <!-- 디스크 -->
+        <Grid Grid.Row="3" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="120"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="50"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="디스크 사용량 (%)" Foreground="#FAB387"
+                       VerticalAlignment="Center" FontSize="13"/>
+            <Slider x:Name="DiskSlider" Grid.Column="1"
+                    Minimum="1" Maximum="100" Value="90"
+                    TickFrequency="5" IsSnapToTickEnabled="True"
+                    VerticalAlignment="Center"
+                    ValueChanged="Slider_ValueChanged"/>
+            <TextBlock x:Name="DiskValue" Grid.Column="2" Text="90 %"
+                       Foreground="#CDD6F4" VerticalAlignment="Center"
+                       HorizontalAlignment="Center" FontSize="13"/>
+        </Grid>
+
+        <!-- 버튼 -->
+        <StackPanel Grid.Row="6" Orientation="Horizontal"
+                    HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="취소" Width="80" Height="32" Margin="0,0,10,0"
+                    Background="#585B70" Foreground="#CDD6F4"
+                    BorderThickness="0" Click="Cancel_Click"/>
+            <Button Content="저장" Width="80" Height="32"
+                    Background="#89B4FA" Foreground="#1E1E2E"
+                    FontWeight="Bold" BorderThickness="0"
+                    Click="Save_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
